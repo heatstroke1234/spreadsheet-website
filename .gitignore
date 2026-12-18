@@ -47,3 +47,6 @@ infra/*.tfstate.backup
 infra/*.tfstate.*.backup
 infra/*.tfplan
 infra/tfplan
+
+# claude
+.claude/
