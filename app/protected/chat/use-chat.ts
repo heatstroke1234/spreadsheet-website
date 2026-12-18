@@ -167,6 +167,15 @@ function applyEvent(
       });
       break;
     }
+    case "refusal":
+      // Drop any partial answer from this request — a mid-stream refusal leaves text
+      // that isn't a complete answer, and it shouldn't be replayed as history either.
+      // The last message can only be an assistant one if it was created by this request,
+      // since sendMessage always appends the user's message first.
+      setActiveTool(null);
+      setMessages((prev) => (prev[prev.length - 1]?.role === "assistant" ? prev.slice(0, -1) : prev));
+      setError(event.message);
+      break;
     case "error":
       setError(event.message);
       break;

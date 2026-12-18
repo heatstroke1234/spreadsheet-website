@@ -14,7 +14,7 @@ A personal finance tracking app for managing transactions across billing periods
   - Per-card spend, remaining balance, and utilization (e.g. "which card is closest to its limit?").
   - Line-item search either within one period or across every period at once (e.g. "find every Amazon purchase, anywhere").
   - General personal-finance knowledge via web search (savings rate benchmarks, budgeting rules of thumb, current rate context) alongside your own numbers.
-  - A model picker — choose Opus 5, Sonnet 5, or Haiku 4.5, or leave it on **Auto** to have each question routed to whichever fits it best.
+  - A model picker — choose Opus 5.5, Sonnet 5.5, or Haiku 5.5, or leave it on **Auto** to have each question routed to whichever fits it best.
   - Clear the conversation anytime with the trash icon in the panel header.
 
 ## Stack

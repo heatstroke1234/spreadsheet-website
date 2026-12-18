@@ -27,5 +27,8 @@ export type ChatStreamEvent =
   | { type: "text_delta"; text: string }
   | { type: "tool_start"; name: string }
   | { type: "turn_break" }
+  // The model (and any server-side fallback) declined the request. Any text already
+  // streamed for this answer is partial and should be discarded, not shown as complete.
+  | { type: "refusal"; message: string }
   | { type: "done" }
   | { type: "error"; message: string };

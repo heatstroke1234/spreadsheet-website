@@ -3,25 +3,32 @@
 
 export const CHAT_MODELS = [
   {
-    id: "claude-opus-5",
-    label: "Opus 5",
+    id: "claude-opus-5-5",
+    label: "Opus 5.5",
     description: "Most capable — best for complex or multi-period analysis",
     supportsAdaptiveThinking: true,
     supportsDynamicWebSearch: true,
+    supportsServerSideFallback: true,
   },
   {
-    id: "claude-sonnet-5",
-    label: "Sonnet 5",
+    id: "claude-sonnet-5-5",
+    label: "Sonnet 5.5",
     description: "Faster and cheaper, nearly as capable",
     supportsAdaptiveThinking: true,
     supportsDynamicWebSearch: true,
+    supportsServerSideFallback: true,
   },
   {
-    id: "claude-haiku-4-5",
-    label: "Haiku 4.5",
+    // Unlike Haiku 4.5, Haiku 5.5 accepts adaptive thinking, output_config.effort and
+    // web_search_20260318 (confirmed live, 2026-12-18) — but it has no server-side
+    // refusal fallback: `fallbacks: "default"` does nothing and an explicit fallback
+    // list 400s, so a refusal here is surfaced to the user as-is.
+    id: "claude-haiku-5-5",
+    label: "Haiku 5.5",
     description: "Fastest and cheapest — best for quick lookups",
-    supportsAdaptiveThinking: false,
-    supportsDynamicWebSearch: false,
+    supportsAdaptiveThinking: true,
+    supportsDynamicWebSearch: true,
+    supportsServerSideFallback: false,
   },
 ] as const;
 
@@ -42,7 +49,7 @@ export function isChatModelSelection(value: unknown): value is ChatModelSelectio
 }
 
 // Question patterns that call for real reasoning/synthesis across multiple periods,
-// cards, or tool results — worth Opus 5's extra capability. Covers both period-level
+// cards, or tool results — worth Opus 5.5's extra capability. Covers both period-level
 // comparisons ("which period had the highest spend") and card-level ones ("which card
 // is closest to its limit") — anything that requires reading several items and picking
 // one out, not just relaying a single number.
@@ -137,10 +144,10 @@ const PERSONAL_REFERENCE_SIGNALS = ["my ", "mine", " i ", " i'", "i've", "this p
 /**
  * Lightweight, zero-latency heuristic used when the client requests "auto": no extra
  * API call, just pattern-matching on the question text. Comparisons/trends/multi-period
- * or multi-card language routes to Opus 5; short single-value lookups about a known
- * pre-aggregated field *of the user's own data* route to Haiku 4.5; everything else
+ * or multi-card language routes to Opus 5.5; short single-value lookups about a known
+ * pre-aggregated field *of the user's own data* route to Haiku 5.5; everything else
  * (free-text/vendor searches like "how much did I spend on coffee", and general
- * finance-knowledge questions that need web_search) falls back to Sonnet 5, since those
+ * finance-knowledge questions that need web_search) falls back to Sonnet 5.5, since those
  * need real synthesis rather than relaying one already-computed number.
  */
 export function classifyModel(question: string): ChatModelId {
@@ -149,7 +156,7 @@ export function classifyModel(question: string): ChatModelId {
   const q = ` ${question.toLowerCase()} `;
 
   if (OPUS_SIGNALS.some((signal) => q.includes(signal))) {
-    return "claude-opus-5";
+    return "claude-opus-5-5";
   }
 
   // "which" almost always means picking the best/closest among several items — a
@@ -157,11 +164,11 @@ export function classifyModel(question: string): ChatModelId {
   // Never let a comparison question fall through to Haiku on the strength of an
   // unrelated word like "limit" or "balance" appearing elsewhere in the sentence.
   if (q.includes("which")) {
-    return "claude-sonnet-5";
+    return "claude-sonnet-5-5";
   }
 
   if (GENERAL_ADVICE_SIGNALS.some((signal) => q.includes(signal))) {
-    return "claude-sonnet-5";
+    return "claude-sonnet-5-5";
   }
 
   const wordCount = q.trim().split(/\s+/).filter(Boolean).length;
@@ -169,8 +176,8 @@ export function classifyModel(question: string): ChatModelId {
   const isKnownSafeTopic = HAIKU_SAFE_TOPICS.some((s) => q.includes(s));
   const referencesOwnData = PERSONAL_REFERENCE_SIGNALS.some((s) => q.includes(s));
   if (isSimplePhrasing && isKnownSafeTopic && referencesOwnData) {
-    return "claude-haiku-4-5";
+    return "claude-haiku-5-5";
   }
 
-  return "claude-sonnet-5";
+  return "claude-sonnet-5-5";
 }

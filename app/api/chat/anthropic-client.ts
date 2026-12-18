@@ -74,12 +74,14 @@ export function createAnthropicClient(): Anthropic {
   console.log(`[chat] Anthropic auth path: ${hasFederationConfig ? "WIF" : "API key"}`);
 
   if (hasFederationConfig) {
-    // Explicit apiKey: null, not just omitted — the SDK silently backfills apiKey from
-    // ANTHROPIC_API_KEY when the constructor arg is left undefined, and apiKey/authToken
-    // being non-null takes priority over `credentials` (see node_modules/@anthropic-ai/sdk
-    // /src/client.ts: "apiKey/authToken win over credentials/config/profile"). Without this,
-    // an ambient ANTHROPIC_API_KEY silently wins and `credentials` is never even consulted —
-    // confirmed live: this masked a real WIF misconfiguration for an entire deploy.
+    // Explicit apiKey: null, not just omitted. On SDK 0.x this was load-bearing: the SDK
+    // silently backfilled apiKey from ANTHROPIC_API_KEY when the arg was undefined, and a
+    // resolved apiKey beat `credentials`, which was then never consulted — confirmed live,
+    // this masked a real WIF misconfiguration for an entire deploy. SDK 1.x fixed that (a
+    // client holds one credential, and passing `credentials` stops it reading the env), so
+    // this is now belt-and-braces against a downgrade. It stays valid on 1.x: `null` doesn't
+    // count toward the one-credential limit, so this doesn't trip its "pass at most one"
+    // TypeError (confirmed live on 1.23.0, 2026-12-18).
     return new Anthropic({ apiKey: null, credentials: federationAccessTokenProvider });
   }
 

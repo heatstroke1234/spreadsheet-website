@@ -29,8 +29,15 @@ const MODEL_OPTIONS: { id: ChatModelSelection; label: string; description: strin
   ...CHAT_MODELS,
 ];
 
+// Dynamic web search (web_search_20260318) runs server-side code_execution to filter
+// results, which streams as its own server_tool_use block — it's part of searching, not
+// something the user asked for, so label it the same way.
+function isWebSearchTool(tool: string): boolean {
+  return tool === "web_search" || tool === "code_execution";
+}
+
 function toolStatusLabel(tool: string): string {
-  if (tool === "web_search") return "Searching the web";
+  if (isWebSearchTool(tool)) return "Searching the web";
   return `Looking up ${tool.replace(/_/g, " ")}`;
 }
 
@@ -149,7 +156,7 @@ export function ChatPanel({ currentPeriodId, open, onOpenChange }: ChatPanelProp
 
           {activeTool &&
             (() => {
-              const ToolIcon = activeTool === "web_search" ? Globe : Search;
+              const ToolIcon = isWebSearchTool(activeTool) ? Globe : Search;
               return (
                 <div className="mt-2 mb-1 flex items-center gap-1.5 pl-3 text-xs text-muted-foreground">
                   <ToolIcon className="size-3.5 animate-pulse" />
