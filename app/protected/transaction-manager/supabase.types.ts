@@ -18,6 +18,7 @@ export type Database = {
           updated_at: string;
           bank_total: string;
           total_savings: string;
+          rolled_over_from: string | null;
         };
         Insert: {
           id?: string;
@@ -27,6 +28,7 @@ export type Database = {
           updated_at?: string;
           bank_total?: string | number;
           total_savings?: string | number;
+          rolled_over_from?: string | null;
         };
         Update: {
           id?: string;
@@ -36,8 +38,17 @@ export type Database = {
           updated_at?: string;
           bank_total?: string | number;
           total_savings?: string | number;
+          rolled_over_from?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "periods_rolled_over_from_fkey";
+            columns: ["rolled_over_from"];
+            isOneToOne: true;
+            referencedRelation: "periods";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       credit_cards: {
         Row: {
@@ -178,7 +189,12 @@ export type Database = {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      create_period_with_rollover: {
+        Args: { p_name: string; p_source_period_id?: string };
+        Returns: string;
+      };
+    };
     Enums: {
       transaction_method: "debit" | "card" | "bank";
       transaction_category: "necessary" | "recreation";

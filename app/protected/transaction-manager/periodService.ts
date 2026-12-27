@@ -22,7 +22,7 @@ export type PeriodService = {
   // Period CRUD
   listPeriodSummaries: () => Promise<PeriodSummary[]>;
   getPeriod: (periodId: string) => Promise<Period | null>;
-  onCreatePeriod: (name: string) => Promise<Period>;
+  onCreatePeriod: (name: string, sourcePeriodId?: string) => Promise<Period>;
   onSwitchPeriod: (periodId: string) => Promise<Period | null>;
   onUpdatePeriodData: (
     periodId: string,
@@ -50,8 +50,8 @@ export function createPeriodService(client: DbClient, userId: string): PeriodSer
 
     getPeriod: (periodId: string) => getPeriod(client, periodId, userId),
     
-    onCreatePeriod: async (name: string) => {
-      return repoCreatePeriod(client, name, userId);
+    onCreatePeriod: async (name: string, sourcePeriodId?: string) => {
+      return repoCreatePeriod(client, name, userId, sourcePeriodId);
     },
     
     onSwitchPeriod: async (periodId: string) => {

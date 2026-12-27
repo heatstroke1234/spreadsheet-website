@@ -78,63 +78,13 @@ export function PeriodManager() {
   const createNewPeriod = useCallback(async (name: string) => {
     if (!periodService) return;
 
-    const copiedCards = currentPeriod
-      ? currentPeriod.cards.map(card => ({ ...card, id: crypto.randomUUID() }))
-      : [];
+    const newPeriod = await periodService.onCreatePeriod(name.trim(), currentPeriod?.id);
 
-    const rolloverTransactions: Period['transactions'] = [];
-    let initialBankTotal = 0;
-
-    if (currentPeriod && currentPeriod.bankTotal > 0) {
-      const rolloverTransaction = {
-        id: crypto.randomUUID(),
-        amount: currentPeriod.bankTotal,
-        method: "bank" as const,
-        // Required: the DB rejects a bank deposit with no bank_category.
-        bankCategory: "transfer" as const,
-        cardName: "Bank Deposit",
-        description: `Rollover from ${currentPeriod.name}`,
-        createdAt: new Date().toISOString(),
-      };
-      rolloverTransactions.push(rolloverTransaction);
-      initialBankTotal = currentPeriod.bankTotal;
-    }
-
-    const visibleCardIds: Record<string, boolean> = {};
-    copiedCards.forEach(card => {
-      visibleCardIds[card.id] = true;
-    });
-
-    let newPeriod: Period | undefined;
-    try {
-      newPeriod = await periodService.onCreatePeriod(name.trim());
-
-      const finalPeriod = copiedCards.length > 0 || rolloverTransactions.length > 0
-        ? await periodService.onUpdatePeriodData(newPeriod.id, {
-            cards: copiedCards,
-            transactions: rolloverTransactions,
-            bankTotal: initialBankTotal,
-            totalSavings: 0,
-            visibleCardIds,
-          })
-        : newPeriod;
-
-      setPeriodSummaries(prev => [
-        { id: finalPeriod.id, name: finalPeriod.name, createdAt: finalPeriod.createdAt },
-        ...prev,
-      ]);
-      setCurrentPeriod(finalPeriod);
-    } catch (error) {
-      console.error("Failed to create period:", error);
-      // The period row may exist without its copied cards/rollover. Remove it so a retry
-      // doesn't leave a half-built duplicate behind, then let the dialog show the error.
-      if (newPeriod) {
-        await periodService.onDeletePeriod(newPeriod.id).catch((cleanupError) => {
-          console.error("Failed to remove incomplete period:", cleanupError);
-        });
-      }
-      throw error;
-    }
+    setPeriodSummaries(prev => [
+      { id: newPeriod.id, name: newPeriod.name, createdAt: newPeriod.createdAt },
+      ...prev,
+    ]);
+    setCurrentPeriod(newPeriod);
   }, [periodService, currentPeriod]);
 
   const switchPeriod = useCallback((periodId: string) => {

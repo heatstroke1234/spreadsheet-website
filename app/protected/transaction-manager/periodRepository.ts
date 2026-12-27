@@ -460,15 +460,35 @@ export async function getPeriod(client: DbClient, periodId: string, userId: stri
   return mapPeriod(data as PeriodRecord);
 }
 
-export async function createPeriod(client: DbClient, name: string, userId: string): Promise<Period> {
-  const { data, error } = await client
-    .from("periods")
-    .insert({ name, user_id: userId })
-    .select(PERIOD_SELECT)
-    .single();
+// An error whose message is written for the user, so the UI can show it as is.
+export class UserFacingError extends Error {}
 
+// Creates a period, copying the source period's cards and carrying its bank balance. The
+// database function (db/2026-12-27-rollover-and-checks.sql) does all of it in one
+// transaction and refuses to carry the same balance twice.
+export async function createPeriod(
+  client: DbClient,
+  name: string,
+  userId: string,
+  sourcePeriodId?: string,
+): Promise<Period> {
+  const { data: periodId, error } = await client.rpc("create_period_with_rollover", {
+    p_name: name,
+    p_source_period_id: sourcePeriodId,
+  });
+
+  // PT409: the source period's balance was already carried into another period.
+  if (error?.code === "PT409") {
+    throw new UserFacingError(error.message);
+  }
   assertNoError(error, "Failed to create period");
-  return mapPeriod(data as PeriodRecord);
+
+  // The period is saved from here on, so a failed load must not invite a retry.
+  const period = await getPeriod(client, periodId as string, userId).catch(() => null);
+  if (!period) {
+    throw new UserFacingError("The period was created but could not be loaded. Refresh the page to see it.");
+  }
+  return period;
 }
 
 export async function deletePeriod(client: DbClient, periodId: string, userId: string): Promise<void> {

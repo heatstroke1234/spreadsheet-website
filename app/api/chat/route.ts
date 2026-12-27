@@ -7,7 +7,12 @@ import { DEFAULT_CHAT_MODEL_SELECTION, classifyModel, isChatModelSelection } fro
 import { buildChatRequestParams } from "./request-params";
 import type { ChatRequestBody, ChatStreamEvent } from "./types";
 
+// Amplify cuts a request off at about 30 seconds and, because it buffers the response, the
+// user would get nothing at all. Stop just before that and send whatever has been written.
+const TIME_LIMIT_MS = 27_000;
+
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
@@ -47,16 +52,39 @@ export async function POST(request: Request) {
   const system = buildSystemPrompt(body.currentPeriodId);
 
   const client = createAnthropicClient();
+  const abort = new AbortController();
   const runner = client.beta.messages.toolRunner(
-    buildChatRequestParams({ model, tools, system, messages: body.messages })
+    buildChatRequestParams({ model, tools, system, messages: body.messages }),
+    { signal: abort.signal }
   );
 
   const encoder = new TextEncoder();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (event: ChatStreamEvent) => {
+        if (closed) return;
         controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
       };
+      const close = () => {
+        clearTimeout(timer);
+        if (closed) return;
+        closed = true;
+        controller.close();
+      };
+
+      // Closes the response itself rather than waiting for the abort to unwind the loop
+      // below, which could be held up by a slow tool call.
+      timer = setTimeout(() => {
+        console.warn(`[chat] time limit reached: model=${model}`);
+        send({
+          type: "error",
+          message: "This answer took too long and was stopped, so anything shown above may be incomplete. Try a narrower question.",
+        });
+        close();
+        abort.abort();
+      }, Math.max(0, TIME_LIMIT_MS - (Date.now() - startedAt)));
 
       try {
         send({ type: "model_selected", model });
@@ -103,11 +131,18 @@ export async function POST(request: Request) {
         }
         send({ type: "done" });
       } catch (error) {
+        // Already answered: this is the abort above, or the user closing the chat.
+        if (closed) return;
         console.error("Chat route error:", error);
         send({ type: "error", message: "Something went wrong. Please try again." });
       } finally {
-        controller.close();
+        close();
       }
+    },
+    cancel() {
+      closed = true;
+      clearTimeout(timer);
+      abort.abort();
     },
   });
 

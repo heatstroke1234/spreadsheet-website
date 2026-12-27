@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { UserFacingError } from "../periodRepository";
 
 type UsePeriodManagementParams = {
   onCreatePeriod: (name: string) => Promise<void>;
@@ -35,8 +36,11 @@ export function usePeriodManagement({
       setNewPeriodName("");
       setPeriodDialogOpen(false);
       resetListView();
-    } catch {
-      setError("Could not create the period. Please try again.");
+    } catch (error) {
+      console.error("Failed to create period:", error);
+      setError(
+        error instanceof UserFacingError ? error.message : "Could not create the period. Please try again."
+      );
     } finally {
       setIsLoading(false);
     }

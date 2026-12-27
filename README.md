@@ -50,7 +50,7 @@ Open [http://localhost:3000](http://localhost:3000). You'll be redirected to the
 
 Two supported paths — see `CLAUDE.md` for deployment internals:
 
-- **Docker (local/self-hosted):** builds a standalone image via the included `Dockerfile`. Add `output: 'standalone'` to `next.config.ts` first (the Dockerfile copies `.next/standalone`, which only exists with that flag set):
+- **Docker (local/self-hosted):** builds a standalone image via the included `Dockerfile`:
   ```bash
   docker build \
     --build-arg NEXT_PUBLIC_SUPABASE_URL=... \
