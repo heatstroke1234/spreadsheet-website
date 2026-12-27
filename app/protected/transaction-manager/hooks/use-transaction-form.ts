@@ -1,40 +1,31 @@
 import { FormEvent, useState } from "react";
-import { CreditCard, Period, Transaction } from "../types";
-
-type UpdatePeriodData = (
-  data: Partial<Pick<Period, "cards" | "transactions" | "bankTotal" | "totalSavings" | "visibleCardIds">>
-) => Promise<void>;
-
-type CreateTransaction = (periodId: string, transaction: Transaction) => Promise<Transaction>;
-type UpdateTransaction = (transactionId: string, transaction: Partial<Transaction>) => Promise<Transaction>;
-type DeleteTransaction = (transactionId: string) => Promise<void>;
-type UpdatePeriodTotals = (periodId: string, totals: { bankTotal?: number; totalSavings?: number }) => Promise<void>;
+import { totalsEffect } from "../calculations";
+import { BankCategory, CreditCard, Transaction } from "../types";
 
 type UseTransactionFormParams = {
   cards: CreditCard[];
   transactions: Transaction[];
   bankTotal: number;
   totalSavings: number;
-  setTransactions: (transactions: Transaction[]) => void;
-  setBankTotal: (bankTotal: number) => void;
-  setTotalSavings: (totalSavings: number) => void;
-  updateCurrentPeriodData: UpdatePeriodData;
   periodId?: string;
-  createTransaction?: CreateTransaction;
-  updateTransaction?: UpdateTransaction;
-  deleteTransaction?: DeleteTransaction;
-  updatePeriodTotals?: UpdatePeriodTotals;
+  createTransaction?: (periodId: string, transaction: Transaction) => Promise<Transaction>;
+  updateTransaction?: (transactionId: string, transaction: Partial<Transaction>) => Promise<Transaction>;
+  deleteTransaction?: (transactionId: string) => Promise<void>;
+  updatePeriodTotals?: (periodId: string, totals: { bankTotal?: number; totalSavings?: number }) => Promise<void>;
 };
 
+const toCents = (value: number) => Math.round(value * 100) / 100;
+
+const TOTALS_ERROR = "The transaction change was saved, but the bank balance could not be updated.";
+
+// The callbacks save to the database and then update PeriodManager's state, which flows back
+// down as props. So a failed save changes nothing on screen, and the running totals are only
+// touched once the transaction itself has been saved.
 export function useTransactionForm({
   cards,
   transactions,
   bankTotal,
   totalSavings,
-  setTransactions,
-  setBankTotal,
-  setTotalSavings,
-  updateCurrentPeriodData,
   periodId,
   createTransaction,
   updateTransaction,
@@ -45,15 +36,18 @@ export function useTransactionForm({
   const [txDescription, setTxDescription] = useState("");
   const [txMethod, setTxMethod] = useState<"debit" | "card" | "bank">("debit");
   const [txCategory, setTxCategory] = useState<"necessary" | "recreation">("necessary");
-  const [txBankCategory, setTxBankCategory] = useState<"transfer" | "salary">("transfer");
+  const [txBankCategory, setTxBankCategory] = useState<BankCategory>("transfer");
   const [txSavingsPercent, setTxSavingsPercent] = useState("0");
   const [txCardId, setTxCardId] = useState<string>("");
   const [txDialogOpen, setTxDialogOpen] = useState(false);
   const [editingTxId, setEditingTxId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [deletingTxIds, setDeletingTxIds] = useState<Set<string>>(new Set());
+  const [formError, setFormError] = useState("");
+  const [listError, setListError] = useState("");
 
   const resetTransactionForm = () => {
+    setFormError("");
     setEditingTxId("");
     setTxAmount("");
     setTxDescription("");
@@ -71,168 +65,86 @@ export function useTransactionForm({
     }
   };
 
+  // Applies the difference between an old and a new version of a transaction to the totals.
+  const applyTotals = async (before?: Transaction, after?: Transaction) => {
+    if (!updatePeriodTotals || !periodId) return;
+    const none = { bank: 0, savings: 0 };
+    const old = before ? totalsEffect(before) : none;
+    const next = after ? totalsEffect(after) : none;
+    await updatePeriodTotals(periodId, {
+      bankTotal: toCents(bankTotal - old.bank + next.bank),
+      totalSavings: toCents(totalSavings - old.savings + next.savings),
+    });
+  };
+
   const addTransaction = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setIsLoading(true);
+    if (!periodId || !createTransaction || !updateTransaction) return;
 
     const amount = Number(txAmount);
     if (Number.isNaN(amount) || amount <= 0) {
-      setIsLoading(false);
+      setFormError("Enter an amount greater than zero.");
       return;
     }
 
-    if (txMethod === "card" && !txCardId) {
-      setIsLoading(false);
+    const description = txDescription.trim();
+    if (!description) {
+      setFormError("Enter a description.");
       return;
     }
 
+    const isBank = txMethod === "bank";
+    const usesCard = txMethod === "card" || (isBank && txBankCategory === "cashback");
+    const card = usesCard ? cards.find((item) => item.id === txCardId) : undefined;
+    if (usesCard && !card) {
+      setFormError("Choose a card.");
+      return;
+    }
+
+    const savingsAmount =
+      isBank && txBankCategory === "salary"
+        ? toCents(amount * (Math.max(0, Math.min(100, Number(txSavingsPercent) || 0)) / 100))
+        : 0;
+
+    const fields = {
+      amount,
+      method: txMethod,
+      category: isBank ? undefined : txCategory,
+      bankCategory: isBank ? txBankCategory : undefined,
+      savingsAmount: savingsAmount > 0 ? savingsAmount : undefined,
+      cardId: card?.id,
+      cardName: card?.name ?? (isBank ? "Bank Deposit" : "Debit"),
+      description,
+    };
+
+    setFormError("");
+    setListError("");
+    setIsLoading(true);
     try {
-      const card = cards.find((item) => item.id === txCardId);
-      const cardNameForTx =
-        txMethod === "debit" ? "Debit" : txMethod === "bank" ? "Bank Deposit" : card?.name || "Unknown card";
-
-      const savingsAmountForTx =
-        txMethod === "bank" && txBankCategory === "salary"
-          ? amount * (Math.max(0, Math.min(100, Number(txSavingsPercent) || 0)) / 100)
-          : 0;
-
-      let updatedTransactions: Transaction[];
-      let newBankTotal = bankTotal;
-      let newTotalSavings = totalSavings;
-
-      if (editingTxId) {
-        const existingTx = transactions.find((tx) => tx.id === editingTxId);
-
-        const updatedTx: Transaction = {
-          ...existingTx!,
-          amount,
-          method: txMethod,
-          category: txMethod === "bank" ? undefined : txCategory,
-          bankCategory: txMethod === "bank" ? txBankCategory : undefined,
-          savingsAmount: savingsAmountForTx > 0 ? savingsAmountForTx : undefined,
-          cardId: txMethod === "card" ? txCardId : undefined,
-          cardName: cardNameForTx,
-          description: txDescription,
-        };
-
-        // Use granular update if available
-        if (updateTransaction) {
-          try {
-            const result = await updateTransaction(editingTxId, {
-              amount,
-              method: txMethod,
-              category: txMethod === "bank" ? undefined : txCategory,
-              bankCategory: txMethod === "bank" ? txBankCategory : undefined,
-              savingsAmount: savingsAmountForTx > 0 ? savingsAmountForTx : undefined,
-              cardId: txMethod === "card" ? txCardId : undefined,
-              cardName: cardNameForTx,
-              description: txDescription,
+      const before = editingTxId ? transactions.find((tx) => tx.id === editingTxId) : undefined;
+      let after: Transaction;
+      try {
+        after = editingTxId
+          ? await updateTransaction(editingTxId, fields)
+          : await createTransaction(periodId, {
+              ...fields,
+              id: crypto.randomUUID(),
+              createdAt: new Date().toISOString(),
             });
-            updatedTransactions = transactions.map((tx) =>
-              tx.id === editingTxId ? { ...tx, ...result } : tx
-            );
-          } catch (error) {
-            console.error("Failed to update transaction:", error);
-            updatedTransactions = transactions.map((tx) =>
-              tx.id === editingTxId ? updatedTx : tx
-            );
-          }
-        } else {
-          updatedTransactions = transactions.map((tx) =>
-            tx.id === editingTxId ? updatedTx : tx
-          );
-        }
-
-        if (existingTx) {
-          if (existingTx.method === "bank") {
-            const oldSavings = existingTx.savingsAmount ?? 0;
-            newBankTotal -= existingTx.amount - oldSavings;
-            newTotalSavings -= oldSavings;
-          } else if (existingTx.method === "debit") {
-            newBankTotal += existingTx.amount;
-          } else if (existingTx.method === "card") {
-            newBankTotal += existingTx.amount;
-          }
-
-          if (txMethod === "bank") {
-            newBankTotal += amount - savingsAmountForTx;
-            newTotalSavings += savingsAmountForTx;
-          } else if (txMethod === "debit") {
-            newBankTotal -= amount;
-          } else if (txMethod === "card") {
-            newBankTotal -= amount;
-          }
-        }
-
-        setEditingTxId("");
-      } else {
-        const newTransaction: Transaction = {
-          id: crypto.randomUUID(),
-          amount,
-          method: txMethod,
-          category: txMethod === "bank" ? undefined : txCategory,
-          bankCategory: txMethod === "bank" ? txBankCategory : undefined,
-          savingsAmount: savingsAmountForTx > 0 ? savingsAmountForTx : undefined,
-          cardId: txMethod === "card" ? txCardId : undefined,
-          cardName: cardNameForTx,
-          description: txDescription,
-          createdAt: new Date().toISOString(),
-        };
-
-        // Use granular create if available
-        if (createTransaction && periodId) {
-          try {
-            const created = await createTransaction(periodId, newTransaction);
-            updatedTransactions = [created, ...transactions];
-          } catch (error) {
-            console.error("Failed to create transaction:", error);
-            updatedTransactions = [newTransaction, ...transactions];
-          }
-        } else {
-          updatedTransactions = [newTransaction, ...transactions];
-        }
-
-        if (txMethod === "debit") {
-          newBankTotal -= amount;
-        } else if (txMethod === "card") {
-          newBankTotal -= amount;
-        } else if (txMethod === "bank") {
-          newBankTotal += amount - savingsAmountForTx;
-          newTotalSavings += savingsAmountForTx;
-        }
+      } catch (error) {
+        console.error("Failed to save transaction:", error);
+        setFormError("Could not save the transaction. Nothing was changed. Please try again.");
+        return;
       }
 
-      setTransactions(updatedTransactions);
-      setBankTotal(newBankTotal);
-      setTotalSavings(newTotalSavings);
-      
-      // Use granular totals update if available
-      if (updatePeriodTotals && periodId) {
-        try {
-          await updatePeriodTotals(periodId, { bankTotal: newBankTotal, totalSavings: newTotalSavings });
-        } catch (error) {
-          console.error("Failed to update period totals:", error);
-          await updateCurrentPeriodData({
-            transactions: updatedTransactions,
-            bankTotal: newBankTotal,
-            totalSavings: newTotalSavings,
-          });
-        }
-      } else {
-        await updateCurrentPeriodData({
-          transactions: updatedTransactions,
-          bankTotal: newBankTotal,
-          totalSavings: newTotalSavings,
-        });
+      try {
+        await applyTotals(before, after);
+      } catch (error) {
+        console.error("Failed to update period totals:", error);
+        setListError(TOTALS_ERROR);
       }
 
-      setTxAmount("");
-      setTxDescription("");
-      setTxCardId("");
-      setTxMethod("debit");
-      setTxCategory("necessary");
-      setTxBankCategory("transfer");
-      setTxSavingsPercent("0");
+      resetTransactionForm();
       setTxDialogOpen(false);
     } finally {
       setIsLoading(false);
@@ -253,48 +165,29 @@ export function useTransactionForm({
     setTxDialogOpen(true);
   };
 
-  // Expose delete function for use by parent component
   const deleteTransaction = async (txId: string) => {
-    setDeletingTxIds((prev) => new Set(prev).add(txId));
+    const tx = transactions.find((item) => item.id === txId);
+    // One at a time: each delete computes the new balance from the current one.
+    if (!tx || !deleteTransactionFn || deletingTxIds.size > 0) return;
+
+    setListError("");
+    setDeletingTxIds(new Set([txId]));
     try {
-      if (deleteTransactionFn) {
-        try {
-          await deleteTransactionFn(txId);
-        } catch (error) {
-          console.error("Failed to delete transaction:", error);
-          // Fallback to local state
-          const txToDelete = transactions.find((tx) => tx.id === txId);
-          let newBankTotal = bankTotal;
-          let newTotalSavings = totalSavings;
-
-          if (txToDelete) {
-            if (txToDelete.method === "bank") {
-              newBankTotal += txToDelete.amount - (txToDelete.savingsAmount ?? 0);
-              newTotalSavings -= txToDelete.savingsAmount ?? 0;
-            } else if (txToDelete.method === "debit") {
-              newBankTotal += txToDelete.amount;
-            } else if (txToDelete.method === "card") {
-              newBankTotal += txToDelete.amount;
-            }
-          }
-
-          const updatedTransactions = transactions.filter((tx) => tx.id !== txId);
-          setTransactions(updatedTransactions);
-          setBankTotal(newBankTotal);
-          setTotalSavings(newTotalSavings);
-          await updateCurrentPeriodData({
-            transactions: updatedTransactions,
-            bankTotal: newBankTotal,
-            totalSavings: newTotalSavings,
-          });
-        }
+      try {
+        await deleteTransactionFn(txId);
+      } catch (error) {
+        console.error("Failed to delete transaction:", error);
+        setListError("Could not delete the transaction. Nothing was changed. Please try again.");
+        return;
+      }
+      try {
+        await applyTotals(tx, undefined);
+      } catch (error) {
+        console.error("Failed to update period totals:", error);
+        setListError(TOTALS_ERROR);
       }
     } finally {
-      setDeletingTxIds((prev) => {
-        const next = new Set(prev);
-        next.delete(txId);
-        return next;
-      });
+      setDeletingTxIds(new Set());
     }
   };
 
@@ -319,7 +212,10 @@ export function useTransactionForm({
     startEditTransaction,
     onTxDialogOpenChange,
     deleteTransaction,
-    isLoading,
+    // Also busy while a delete is in flight, since both write the same running totals.
+    isLoading: isLoading || deletingTxIds.size > 0,
     deletingTxIds,
+    formError,
+    listError,
   };
 }

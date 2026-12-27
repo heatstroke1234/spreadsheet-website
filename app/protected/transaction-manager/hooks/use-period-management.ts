@@ -4,28 +4,39 @@ type UsePeriodManagementParams = {
   onCreatePeriod: (name: string) => Promise<void>;
   onSwitchPeriod: (periodId: string) => void;
   onDeletePeriod: (periodId: string) => void;
-  setTxPage: (page: number) => void;
+  // Clears the page number and search so they don't carry over to another period.
+  resetListView: () => void;
 };
 
 export function usePeriodManagement({
   onCreatePeriod,
   onSwitchPeriod,
   onDeletePeriod,
-  setTxPage,
+  resetListView,
 }: UsePeriodManagementParams) {
   const [newPeriodName, setNewPeriodName] = useState("");
-  const [periodDialogOpen, setPeriodDialogOpen] = useState(false);
+  const [periodDialogOpen, setPeriodDialogOpenState] = useState(false);
+  const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+
+  const setPeriodDialogOpen = (open: boolean) => {
+    setError("");
+    setPeriodDialogOpenState(open);
+  };
 
   const handleCreatePeriod = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!newPeriodName.trim()) return;
 
+    setError("");
     setIsLoading(true);
     try {
       await onCreatePeriod(newPeriodName.trim());
       setNewPeriodName("");
       setPeriodDialogOpen(false);
+      resetListView();
+    } catch {
+      setError("Could not create the period. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -33,7 +44,7 @@ export function usePeriodManagement({
 
   const handleSwitchPeriod = (periodId: string) => {
     onSwitchPeriod(periodId);
-    setTxPage(1);
+    resetListView();
   };
 
   const handleDeletePeriod = (periodId: string) => {
@@ -49,5 +60,6 @@ export function usePeriodManagement({
     handleSwitchPeriod,
     handleDeletePeriod,
     isLoading,
+    error,
   };
 }

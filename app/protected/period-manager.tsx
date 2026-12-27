@@ -90,6 +90,8 @@ export function PeriodManager() {
         id: crypto.randomUUID(),
         amount: currentPeriod.bankTotal,
         method: "bank" as const,
+        // Required: the DB rejects a bank deposit with no bank_category.
+        bankCategory: "transfer" as const,
         cardName: "Bank Deposit",
         description: `Rollover from ${currentPeriod.name}`,
         createdAt: new Date().toISOString(),
@@ -103,8 +105,9 @@ export function PeriodManager() {
       visibleCardIds[card.id] = true;
     });
 
+    let newPeriod: Period | undefined;
     try {
-      const newPeriod = await periodService.onCreatePeriod(name.trim());
+      newPeriod = await periodService.onCreatePeriod(name.trim());
 
       const finalPeriod = copiedCards.length > 0 || rolloverTransactions.length > 0
         ? await periodService.onUpdatePeriodData(newPeriod.id, {
@@ -123,6 +126,14 @@ export function PeriodManager() {
       setCurrentPeriod(finalPeriod);
     } catch (error) {
       console.error("Failed to create period:", error);
+      // The period row may exist without its copied cards/rollover. Remove it so a retry
+      // doesn't leave a half-built duplicate behind, then let the dialog show the error.
+      if (newPeriod) {
+        await periodService.onDeletePeriod(newPeriod.id).catch((cleanupError) => {
+          console.error("Failed to remove incomplete period:", cleanupError);
+        });
+      }
+      throw error;
     }
   }, [periodService, currentPeriod]);
 

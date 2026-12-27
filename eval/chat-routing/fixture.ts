@@ -35,6 +35,7 @@ type Spec = {
   amazonCount: number;
   targetCount: number;
   groceries: number;
+  cashback?: number;
 };
 
 const SPECS: Spec[] = [
@@ -43,7 +44,7 @@ const SPECS: Spec[] = [
     amazonCount: 3, targetCount: 2, groceries: 512.3 },
   { id: "p-nov", name: "November 2026", month: 11, seed: 202, bankTotal: 3555.25, totalSavings: 11200,
     amexBig: 760, visaBig: 1400, discoverBig: 300, recreationExtra: 890, costco: null,
-    amazonCount: 4, targetCount: 1, groceries: 468.9 },
+    amazonCount: 4, targetCount: 1, groceries: 468.9, cashback: 87.35 },
   { id: "p-dec", name: "December 2026", month: 12, seed: 303, bankTotal: 4210.55, totalSavings: 12000,
     amexBig: 1350, visaBig: 700, discoverBig: 1100, recreationExtra: 260, costco: null,
     amazonCount: 2, targetCount: 3, groceries: 590.15 },
@@ -78,6 +79,10 @@ function buildPeriod(s: Spec): Period {
     add({ amount: money(4 + r() * 3.5), method: "debit", category: "recreation", cardName: "",
       description: i % 3 === 0 ? "Coffee - Blue Bottle" : "Coffee - Starbucks" }, 1 + i);
   }
+
+  // Cashback credited to a card (November only, so December's designed utilization holds).
+  if (s.cashback)
+    add({ amount: s.cashback, method: "bank", bankCategory: "cashback", cardId: card("Visa").id, cardName: "Visa", description: "Rewards redemption" }, 22);
 
   // Designed card spend.
   cardTx("Amex", s.amexBig, "Flight booking - Delta", "recreation", 5);

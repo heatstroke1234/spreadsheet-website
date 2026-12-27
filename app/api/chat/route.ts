@@ -91,7 +91,9 @@ export async function POST(request: Request) {
           // partial text rather than presenting it as a complete answer.
           const finalMessage = await messageStream.finalMessage();
           if (finalMessage.stop_reason === "refusal") {
-            console.warn(`[chat] refusal from ${finalMessage.model}: category=${finalMessage.stop_details?.category ?? "none"}`);
+            const details = finalMessage.stop_details;
+            const category = details?.type === "refusal" ? details.category : null;
+            console.warn(`[chat] refusal from ${finalMessage.model}: category=${category ?? "none"}`);
             send({
               type: "refusal",
               message: "I can't help with that request. Try rephrasing it, or ask about your periods, cards, or spending.",

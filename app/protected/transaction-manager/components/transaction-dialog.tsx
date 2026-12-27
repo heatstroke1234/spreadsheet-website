@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CreditCard } from "../types";
+import { BankCategory, CreditCard } from "../types";
 
 type TransactionDialogProps = {
   open: boolean;
@@ -29,19 +29,20 @@ type TransactionDialogProps = {
   txDescription: string;
   txMethod: "debit" | "card" | "bank";
   txCategory: "necessary" | "recreation";
-  txBankCategory: "transfer" | "salary";
+  txBankCategory: BankCategory;
   txSavingsPercent: string;
   txCardId: string;
   cards: CreditCard[];
   hasCurrentPeriod: boolean;
   isLoading?: boolean;
+  error?: string;
   onOpenChange: (open: boolean) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onTxAmountChange: (value: string) => void;
   onTxDescriptionChange: (value: string) => void;
   onTxMethodChange: (value: "debit" | "card" | "bank") => void;
   onTxCategoryChange: (value: "necessary" | "recreation") => void;
-  onTxBankCategoryChange: (value: "transfer" | "salary") => void;
+  onTxBankCategoryChange: (value: BankCategory) => void;
   onTxSavingsPercentChange: (value: string) => void;
   onTxCardIdChange: (value: string) => void;
 };
@@ -59,6 +60,7 @@ export function TransactionDialog({
   cards,
   hasCurrentPeriod,
   isLoading = false,
+  error,
   onOpenChange,
   onSubmit,
   onTxAmountChange,
@@ -142,7 +144,7 @@ export function TransactionDialog({
               <Label htmlFor="txBankCategory">Deposit Type</Label>
               <Select
                 value={txBankCategory}
-                onValueChange={(value) => onTxBankCategoryChange(value as "transfer" | "salary")}
+                onValueChange={(value) => onTxBankCategoryChange(value as BankCategory)}
                 disabled={isLoading}
               >
                 <SelectTrigger id="txBankCategory" className="w-full">
@@ -151,6 +153,7 @@ export function TransactionDialog({
                 <SelectContent>
                   <SelectItem value="transfer">Transfer</SelectItem>
                   <SelectItem value="salary">Salary</SelectItem>
+                  <SelectItem value="cashback">Credit Card Cashback</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -179,7 +182,7 @@ export function TransactionDialog({
             </div>
           )}
 
-          {txMethod === "card" && (
+          {(txMethod === "card" || (txMethod === "bank" && txBankCategory === "cashback")) && (
             <div className="space-y-1">
               <Label htmlFor="txCardId">Select Card</Label>
               <Select value={txCardId} onValueChange={onTxCardIdChange} disabled={isLoading}>
@@ -194,6 +197,11 @@ export function TransactionDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {txMethod === "bank" && (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Adds to your bank balance and lowers this card&apos;s utilization.
+                </p>
+              )}
             </div>
           )}
 
@@ -205,9 +213,16 @@ export function TransactionDialog({
               value={txDescription}
               onChange={(e) => onTxDescriptionChange(e.target.value)}
               placeholder="e.g. Grocery, utilities, refund"
+              required
               disabled={isLoading}
             />
           </div>
+
+          {error && (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              {error}
+            </p>
+          )}
 
           <DialogFooter>
             <DialogClose asChild>

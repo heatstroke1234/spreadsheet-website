@@ -182,7 +182,7 @@ export type Database = {
     Enums: {
       transaction_method: "debit" | "card" | "bank";
       transaction_category: "necessary" | "recreation";
-      bank_transaction_category: "transfer" | "salary";
+      bank_transaction_category: "transfer" | "salary" | "cashback";
     };
     CompositeTypes: Record<string, never>;
   };

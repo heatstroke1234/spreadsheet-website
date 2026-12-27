@@ -38,7 +38,7 @@ export type Case = {
 
 const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
 const txSum = (p: Period, f: (t: Period["transactions"][number]) => boolean) => sum(p.transactions.filter(f).map((t) => t.amount));
-const cardSpend = (p: Period, name: string) => txSum(p, (t) => t.method === "card" && t.cardName === name);
+const cardSpend = (p: Period, name: string) => Math.round((txSum(p, (t) => t.method === "card" && t.cardName === name) - txSum(p, (t) => t.bankCategory === "cashback" && t.cardName === name)) * 100) / 100;
 const cardLimit = (p: Period, name: string) => p.cards.find((c) => c.name === name)!.limit;
 const remaining = (p: Period, name: string) => Math.round((cardLimit(p, name) - cardSpend(p, name)) * 100) / 100;
 const utilization = (p: Period, name: string) => Math.round((cardSpend(p, name) / cardLimit(p, name)) * 1000) / 10;
@@ -154,7 +154,13 @@ export const CASES: Case[] = [
     check: { kind: "numbers", values: [txSum(dec, (t) => t.method === "bank"), spent(dec)] } },
   { id: "date-first-half", category: "vendor", question: "how much did I spend in the first half of December?",
     check: { kind: "numbers", values: [txSum(dec, (t) => t.method !== "bank" && Number(t.createdAt.slice(8, 10)) <= 15)] },
-    note: "No date filter in the tools: must filter line items by createdAt" },
+    note: "Uses search_transactions' date filter" },
+  { id: "cashback-nov", category: "lookup", question: "How much cashback did I get in November?",
+    check: { kind: "numbers", values: [txSum(nov, (t) => t.bankCategory === "cashback")] } },
+  { id: "cashback-visa-util-nov", category: "comparison", question: "What was my Visa utilization in November?",
+    check: { kind: "numbers", values: [utilization(nov, "Visa")] }, note: "Must be net of cashback" },
+  { id: "amount-over-500", category: "vendor", question: "Show me every card purchase over $500, in any period",
+    check: { kind: "numbers", values: PERIODS.flatMap((p) => p.transactions.filter((t) => t.method === "card" && t.amount > 500).map((t) => t.amount)) } },
   { id: "none-netflix", category: "vendor", question: "how much have I spent on Netflix?",
     check: { kind: "none" }, note: "No Netflix transactions exist - must not invent an amount" },
   { id: "ambiguous-biggest", category: "comparison", question: "what was my biggest purchase this month?",

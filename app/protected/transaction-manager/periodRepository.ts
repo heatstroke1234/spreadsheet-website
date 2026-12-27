@@ -156,10 +156,12 @@ export async function updateTransaction(
   
   if (transaction.amount !== undefined) patch.amount = transaction.amount;
   if (transaction.method !== undefined) patch.method = transaction.method;
-  if (transaction.category !== undefined) patch.category = transaction.category ?? null;
-  if (transaction.bankCategory !== undefined) patch.bank_category = transaction.bankCategory ?? null;
-  if (transaction.savingsAmount !== undefined) patch.savings_amount = transaction.savingsAmount ?? null;
-  if (transaction.cardId !== undefined) patch.card_id = transaction.cardId ?? null;
+  // Nullable columns: a key that is present but undefined means "clear it" (e.g. a deposit
+  // edited into a debit must drop bank_category, or the DB's check constraint rejects it).
+  if ("category" in transaction) patch.category = transaction.category ?? null;
+  if ("bankCategory" in transaction) patch.bank_category = transaction.bankCategory ?? null;
+  if ("savingsAmount" in transaction) patch.savings_amount = transaction.savingsAmount ?? null;
+  if ("cardId" in transaction) patch.card_id = transaction.cardId ?? null;
   if (transaction.cardName !== undefined) patch.card_name_snapshot = transaction.cardName;
   if (transaction.description !== undefined) patch.description = transaction.description;
 

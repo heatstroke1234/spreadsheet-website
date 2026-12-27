@@ -15,6 +15,7 @@ type PeriodDialogProps = {
   open: boolean;
   newPeriodName: string;
   isLoading?: boolean;
+  error?: string;
   onOpenChange: (open: boolean) => void;
   onNewPeriodNameChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -24,6 +25,7 @@ export function PeriodDialog({
   open,
   newPeriodName,
   isLoading = false,
+  error,
   onOpenChange,
   onNewPeriodNameChange,
   onSubmit,
@@ -50,6 +52,11 @@ export function PeriodDialog({
               disabled={isLoading}
             />
           </div>
+          {error && (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              {error}
+            </p>
+          )}
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline" disabled={isLoading}>

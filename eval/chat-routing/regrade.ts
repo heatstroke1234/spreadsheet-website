@@ -12,7 +12,7 @@ import { gradeCase } from "./harness";
 
 type Turn = { role: string; content: string; name?: string };
 const flow = process.argv[2] ?? ".claude/hillclimb/chat-routing";
-const variants = process.argv.length > 3 ? process.argv.slice(3) : ["v1", "v2", "v3"];
+const variants = process.argv.length > 3 ? process.argv.slice(3) : ["v4", "v5", "v6"];
 
 (async () => {
   for (const v of variants) {

@@ -32,7 +32,7 @@ export async function loadCases() {
   }));
 }
 
-const DATA_TOOLS = new Set(["list_periods", "get_period_summary", "search_transactions"]);
+const DATA_TOOLS = new Set(["list_periods", "get_period_summary", "all_period_summaries", "search_transactions"]);
 
 export async function runCase(input: { case: Case }, ctx: { model?: string }) {
   const c = input.case;

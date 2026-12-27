@@ -5,13 +5,16 @@ export type CreditCard = {
   color: string;
 };
 
+export type BankCategory = "transfer" | "salary" | "cashback";
+
 export type Transaction = {
   id: string;
   amount: number;
   method: "debit" | "card" | "bank";
   category?: "necessary" | "recreation";
-  bankCategory?: "transfer" | "salary";
+  bankCategory?: BankCategory;
   savingsAmount?: number;
+  // Set for card purchases, and for cashback deposits (the card being credited).
   cardId?: string;
   cardName: string;
   description: string;

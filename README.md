@@ -7,14 +7,14 @@ A personal finance tracking app for managing transactions across billing periods
 - **Periods** — organize finances into time-boxed periods (e.g. monthly). Creating a new period copies your credit cards forward and rolls over the current bank balance automatically.
 - **Transactions** — log debit, credit card, and bank transactions with categories (necessary / recreation) and descriptions.
 - **Credit cards** — manage multiple cards per period with custom names, limits, and colors.
-- **Bank summary** — track deposits, transfers, salary, and savings within each period.
+- **Bank summary** — track deposits, transfers, salary, credit card cashback, and savings within each period.
 - **Filtering & search** — filter by method, search across description/amount/date, and paginate results.
 - **AI chat assistant** — a slide-out chat panel, powered by Claude, that answers questions about your finances:
   - Spending, savings, and trends across *all* periods, not just the one you're viewing.
   - Per-card spend, remaining balance, and utilization (e.g. "which card is closest to its limit?").
   - Line-item search either within one period or across every period at once (e.g. "find every Amazon purchase, anywhere").
   - General personal-finance knowledge via web search (savings rate benchmarks, budgeting rules of thumb, current rate context) alongside your own numbers.
-  - A model picker — choose Opus 5.5, Sonnet 5.5, or Haiku 5.5, or leave it on **Auto** to have each question routed to whichever fits it best.
+  - A model picker — choose Opus 5.6, Sonnet 5.6, or Haiku 5.5, or leave it on **Auto** to have each question routed to whichever fits it best.
   - Clear the conversation anytime with the trash icon in the panel header.
 
 ## Stack

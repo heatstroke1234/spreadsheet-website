@@ -111,13 +111,10 @@ export function TransactionManager({
 
   const {
     transactions,
-    setTransactions,
     visibleCardIds,
     setVisibleCardIds,
     bankTotal,
-    setBankTotal,
     totalSavings,
-    setTotalSavings,
     cards,
     setCards,
     updateCurrentPeriodData,
@@ -135,11 +132,15 @@ export function TransactionManager({
     handleSwitchPeriod,
     handleDeletePeriod,
     isLoading: periodIsLoading,
+    error: periodError,
   } = usePeriodManagement({
     onCreatePeriod,
     onSwitchPeriod,
     onDeletePeriod,
-    setTxPage,
+    resetListView: () => {
+      setTxPage(1);
+      setTxSearch("");
+    },
   });
 
   const sortedTransactions = sortTransactions(transactions, txSortBy, txSortOrder);
@@ -213,27 +214,20 @@ export function TransactionManager({
     onTxDialogOpenChange,
     isLoading: txIsLoading,
     deletingTxIds,
-    deleteTransaction: deleteTransactionFromHook,
+    formError: txFormError,
+    listError: txListError,
+    deleteTransaction,
   } = useTransactionForm({
     cards,
     transactions,
     bankTotal,
     totalSavings,
-    setTransactions,
-    setBankTotal,
-    setTotalSavings,
-    updateCurrentPeriodData,
     periodId: currentPeriod?.id,
     createTransaction,
     updateTransaction,
     deleteTransaction: deleteTransactionFn,
     updatePeriodTotals,
   });
-
-  const deleteTransaction = async (txId: string) => {
-    // Use the hook's delete function which handles loading state and fallback
-    await deleteTransactionFromHook(txId);
-  };
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 p-6">
@@ -293,6 +287,7 @@ export function TransactionManager({
               cards={cards}
               hasCurrentPeriod={Boolean(currentPeriod)}
               isLoading={txIsLoading}
+              error={txFormError}
               onOpenChange={onTxDialogOpenChange}
               onSubmit={addTransaction}
               onTxAmountChange={setTxAmount}
@@ -354,6 +349,7 @@ export function TransactionManager({
               txSortBy={txSortBy}
               txSortOrder={txSortOrder}
               deletingTxIds={deletingTxIds}
+              error={txListError}
               onSetTxSearch={setTxSearch}
               onSetTxPage={setTxPage}
               onSetShowDebit={setShowDebit}
@@ -392,6 +388,7 @@ export function TransactionManager({
         open={periodDialogOpen}
         newPeriodName={newPeriodName}
         isLoading={periodIsLoading}
+        error={periodError}
         onOpenChange={setPeriodDialogOpen}
         onNewPeriodNameChange={setNewPeriodName}
         onSubmit={handleCreatePeriod}

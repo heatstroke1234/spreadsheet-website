@@ -4,7 +4,8 @@
 //
 //   npx tsx eval/chat-routing/make-auto-baseline.ts [flowDir]
 //
-// v1/v2/v3 must be the Haiku/Sonnet/Opus passes. Re-run after any of them changes.
+// v4/v5/v6 must be the Haiku 5.5 / Sonnet 5.6 / Opus 5.6 passes (v1-v3 are the 2026-12-18
+// 5.5-generation passes, run before the cashback and tool changes). Re-run after any of them changes.
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,9 +14,9 @@ import { CASES } from "./cases";
 
 const flow = process.argv[2] ?? ".claude/hillclimb/chat-routing";
 const VARIANT_FOR: Record<ChatModelId, string> = {
-  "claude-haiku-5-5": "v1",
-  "claude-sonnet-5-5": "v2",
-  "claude-opus-5-5": "v3",
+  "claude-haiku-5-5": "v4",
+  "claude-sonnet-5-6": "v5",
+  "claude-opus-5-6": "v6",
 };
 
 type Row = { prompt_id: string; rep: number; model: string };
@@ -46,6 +47,6 @@ for (const c of CASES) {
 writeFileSync(join(out, "results.jsonl"), lines.join("\n") + "\n");
 writeFileSync(
   join(out, "change.md"),
-  "Auto routing: Haiku 5.5 default, Sonnet 5.5 escalation (classifyModel)\n\nNot a separate run: each case's rows are copied from the pass for the model classifyModel() picks (v1 Haiku 5.5, v2 Sonnet 5.5, v3 Opus 5.5), same calls and reps.\n"
+  "Auto routing: Haiku 5.5 default, Sonnet 5.6 escalation (classifyModel)\n\nNot a separate run: each case's rows are copied from the pass for the model classifyModel() picks (v4 Haiku 5.5, v5 Sonnet 5.6, v6 Opus 5.6), same calls and reps.\n"
 );
 console.log(`baseline: ${lines.length} rows from ${CASES.length} cases`);

@@ -32,32 +32,11 @@ export function usePeriodData({ currentPeriod, onUpdatePeriodData }: UsePeriodDa
     }
   }, [currentPeriod]);
 
-  const setTransactions = (transactions: SetStateAction<Transaction[]>) => {
-    setPeriodState((prev) => ({
-      ...prev,
-      transactions: typeof transactions === "function" ? transactions(prev.transactions) : transactions,
-    }));
-  };
-
   const setVisibleCardIds = (visibleCardIds: SetStateAction<Record<string, boolean>>) => {
     setPeriodState((prev) => ({
       ...prev,
       visibleCardIds:
         typeof visibleCardIds === "function" ? visibleCardIds(prev.visibleCardIds) : visibleCardIds,
-    }));
-  };
-
-  const setBankTotal = (bankTotal: SetStateAction<number>) => {
-    setPeriodState((prev) => ({
-      ...prev,
-      bankTotal: typeof bankTotal === "function" ? bankTotal(prev.bankTotal) : bankTotal,
-    }));
-  };
-
-  const setTotalSavings = (totalSavings: SetStateAction<number>) => {
-    setPeriodState((prev) => ({
-      ...prev,
-      totalSavings: typeof totalSavings === "function" ? totalSavings(prev.totalSavings) : totalSavings,
     }));
   };
 
@@ -79,13 +58,10 @@ export function usePeriodData({ currentPeriod, onUpdatePeriodData }: UsePeriodDa
 
   return {
     transactions: periodState.transactions,
-    setTransactions,
     visibleCardIds: periodState.visibleCardIds,
     setVisibleCardIds,
     bankTotal: periodState.bankTotal,
-    setBankTotal,
     totalSavings: periodState.totalSavings,
-    setTotalSavings,
     cards: periodState.cards,
     setCards,
     updateCurrentPeriodData,

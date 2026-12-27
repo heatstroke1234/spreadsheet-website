@@ -3,16 +3,16 @@
 
 export const CHAT_MODELS = [
   {
-    id: "claude-opus-5-5",
-    label: "Opus 5.5",
+    id: "claude-opus-5-6",
+    label: "Opus 5.6",
     description: "Most capable — best for complex or multi-period analysis",
     supportsAdaptiveThinking: true,
     supportsDynamicWebSearch: true,
     supportsServerSideFallback: true,
   },
   {
-    id: "claude-sonnet-5-5",
-    label: "Sonnet 5.5",
+    id: "claude-sonnet-5-6",
+    label: "Sonnet 5.6",
     description: "Faster and cheaper, nearly as capable",
     supportsAdaptiveThinking: true,
     supportsDynamicWebSearch: true,
@@ -96,13 +96,14 @@ const ESCALATION_SIGNALS = [
  * latest user message, no extra API call.
  *
  * Haiku 5.5 is the default. Comparison / multi-period / multi-card language (and any
- * "which ..." question) escalates to Sonnet 5.5 as a safety margin where real data is
- * messier than test data. Auto never picks Opus 5.5; it stays available as a manual pick.
+ * "which ..." question) escalates to Sonnet 5.6 as a safety margin where real data is
+ * messier than test data. Auto never picks Opus 5.6; it stays available as a manual pick.
  *
  * Why Haiku by default: in the chat-routing eval (eval/chat-routing/, 2026-12-18; 37
  * questions x 2 runs on stand-in data), Haiku 5.5, Sonnet 5.5 and Opus 5.5 all answered
  * every question correctly, including the three cases behind the old Haiku 4.5
  * guardrails, follow-ups whose meaning lives in earlier turns, and multi-step arithmetic.
+ * (Sonnet and Opus have since moved to 5.6, which that run did not cover.)
  * Haiku was ~20x cheaper per question and the fastest at the median. Re-run that eval
  * before loosening or tightening this, and add any real question the chat gets wrong
  * to eval/chat-routing/cases.ts.
@@ -115,7 +116,7 @@ export function classifyModel(question: string): ChatModelId {
   // "which" almost always means picking the best/closest among several items, even when
   // it doesn't match one of the explicit phrases above.
   if (q.includes("which") || ESCALATION_SIGNALS.some((signal) => q.includes(signal))) {
-    return "claude-sonnet-5-5";
+    return "claude-sonnet-5-6";
   }
 
   return "claude-haiku-5-5";

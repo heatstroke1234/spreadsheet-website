@@ -6,6 +6,7 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from "@/components/ui/empty";
+import { cardUsage } from "../calculations";
 import { CreditCard, Transaction } from "../types";
 
 type BankCardsPanelProps = {
@@ -70,9 +71,7 @@ export function BankCardsPanel({
       ) : (
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
           {cards.map((card) => {
-            const charged = transactions
-              .filter((tx) => tx.method === "card" && tx.cardId === card.id)
-              .reduce((sum, tx) => sum + tx.amount, 0);
+            const { spend, cashback, utilizationPct } = cardUsage(card, transactions);
 
             const hasTransactions = transactions.some((tx) => tx.cardId === card.id);
 
@@ -86,9 +85,12 @@ export function BankCardsPanel({
                   <div>
                     <h3 className="text-base font-semibold">{card.name}</h3>
                     <p className="text-sm opacity-95">Limit: ${card.limit.toLocaleString()}</p>
-                    <p className="text-sm opacity-90">Spent: ${charged.toFixed(2)}</p>
+                    <p className="text-sm opacity-90">Spent: {spend < 0 ? "-" : ""}${Math.abs(spend).toFixed(2)}</p>
+                    {cashback > 0 && (
+                      <p className="text-sm opacity-90">Cashback applied: ${cashback.toFixed(2)}</p>
+                    )}
                     <p className="text-sm opacity-90">
-                      Utilization: {(card.limit > 0 ? Math.min(100, (charged / card.limit) * 100).toFixed(2) : "0")}%
+                      Utilization: {Math.min(100, utilizationPct).toFixed(2)}%
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-1">

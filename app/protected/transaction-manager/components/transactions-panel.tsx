@@ -58,6 +58,7 @@ type TransactionsPanelProps = {
   txSortBy: TxSortBy;
   txSortOrder: TxSortOrder;
   deletingTxIds?: Set<string>;
+  error?: string;
   onSetTxSearch: (value: string) => void;
   onSetTxPage: (value: number | ((prev: number) => number)) => void;
   onSetShowDebit: (value: boolean) => void;
@@ -69,6 +70,11 @@ type TransactionsPanelProps = {
   onDeleteTransaction: (txId: string) => void;
   onDownloadCSV: () => void;
 };
+
+function bankCategoryLabel(tx: Transaction) {
+  if (tx.bankCategory === "cashback") return `Cashback: ${tx.cardName}`;
+  return tx.bankCategory === "salary" ? "Salary" : "Transfer";
+}
 
 export function TransactionsPanel({
   cards,
@@ -88,6 +94,7 @@ export function TransactionsPanel({
   txSortBy,
   txSortOrder,
   deletingTxIds = new Set(),
+  error,
   onSetTxSearch,
   onSetTxPage,
   onSetShowDebit,
@@ -300,6 +307,12 @@ export function TransactionsPanel({
         </div>
       </div>
 
+      {error && (
+        <p role="alert" className="mb-3 text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+
       {totalTx === 0 ? (
         <Empty className="border border-dashed border-zinc-300 bg-zinc-50 py-10 dark:border-zinc-700 dark:bg-zinc-900/40">
           <EmptyHeader>
@@ -339,7 +352,7 @@ export function TransactionsPanel({
                         {tx.method === "debit"
                           ? "Payment: Debit"
                           : tx.method === "bank"
-                            ? `Bank Deposit${tx.bankCategory ? ` (${tx.bankCategory === "salary" ? "Salary" : "Transfer"})` : ""}`
+                            ? `Bank Deposit${tx.bankCategory ? ` (${bankCategoryLabel(tx)})` : ""}`
                             : `Payment: Card (${tx.cardName})`}
                       </p>
                       {tx.method !== "bank" && tx.category && (
@@ -372,6 +385,7 @@ export function TransactionsPanel({
                         type="button"
                         size="xs"
                         onClick={() => onEditTransaction(tx)}
+                        disabled={deletingTxIds.size > 0}
                         className="bg-white text-zinc-900 hover:bg-zinc-100"
                       >
                         Edit
@@ -380,7 +394,7 @@ export function TransactionsPanel({
                         type="button"
                         size="xs"
                         onClick={() => onDeleteTransaction(tx.id)}
-                        disabled={deletingTxIds.has(tx.id)}
+                        disabled={deletingTxIds.size > 0}
                         className="bg-red-500 text-white hover:bg-red-600"
                       >
                         {deletingTxIds.has(tx.id) && <LoaderCircle className="h-3 w-3 animate-spin" />}
